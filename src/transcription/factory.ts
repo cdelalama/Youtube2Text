@@ -6,8 +6,13 @@ import { DeepgramProvider } from "./deepgram/index.js";
 import { getAssemblyAiCapabilities } from "./assemblyai/index.js";
 import { getDeepgramCapabilities } from "./deepgram/index.js";
 import { MultiKeyProvider } from "./loadBalancer.js";
+import { assertTimedSttConfig } from "./timing.js";
 
 export function createTranscriptionProvider(config: AppConfig): TranscriptionProvider {
+  // Every ordinary and automatic path builds its provider here, including the
+  // engine an automatic account change creates. Whichever provider is active,
+  // an OpenAI model without timestamps is refused before any request exists.
+  assertTimedSttConfig(config);
   switch (config.sttProvider) {
     case "assemblyai":
       if (!config.assemblyAiApiKey && (!config.assemblyAiApiKeys || config.assemblyAiApiKeys.length === 0)) {

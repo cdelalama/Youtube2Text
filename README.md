@@ -1,4 +1,4 @@
-<!-- doc-version: 0.43.7 -->
+<!-- doc-version: 0.44.0 -->
 # Media2Text
 
 Media2Text is the visible product name for the `youtube2text` engine: a
@@ -190,7 +190,7 @@ Notes:
 - Boolean env vars like `Y2T_CSV_ENABLED` / `Y2T_COMMENTS_ENABLED` only override config when set; accepted truthy values: `true`, `1`, `yes`.
 - For consistency, prefer `Y2T_*` env vars. Legacy unprefixed names (e.g. `OUTPUT_DIR`, `CONCURRENCY`, `COMMENTS_ENABLED`, `YT_DLP_PATH`) are still supported.
 - `Y2T_STT_PROVIDER` selects the speech-to-text backend (`assemblyai`, `deepgram`, or `openai_whisper`).
-- `Y2T_OPENAI_WHISPER_MODEL` sets the OpenAI Whisper model (default `whisper-1`).
+- `Y2T_OPENAI_WHISPER_MODEL` sets the OpenAI model (default `whisper-1`). Timestamps are required: only a model that returns them is accepted, which today is `whisper-1` (OpenAI announced its shutdown for 2027-02-26). `gpt-transcribe` returns none and is refused at start-up; any other value is unknown and refused too.
 - `OPENAI_API_KEY` / `Y2T_OPENAI_API_KEY` provide OpenAI credentials.
 - `DEEPGRAM_API_KEY` / `Y2T_DEEPGRAM_API_KEY` provide Deepgram credentials.
 - `Y2T_DEEPGRAM_MODEL` sets the Deepgram model (default `nova-3`).
@@ -238,7 +238,7 @@ Options:
 | `--sttProvider` | `assemblyai|deepgram|openai_whisper` | `assemblyai` | Speech-to-text provider. |
 | `--deepgramModel` | string | `nova-3` | Deepgram model (only for `sttProvider=deepgram`). |
 | `--deepgramDiarization` | `true|false` | `true` | Deepgram diarization (only for `sttProvider=deepgram`). |
-| `--openaiWhisperModel` | string | `whisper-1` | OpenAI Whisper model (only for `sttProvider=openai_whisper`). |
+| `--openaiWhisperModel` | string | `whisper-1` | OpenAI model. Must return timestamps: `whisper-1` is the only accepted value. |
 | `--maxAudioMB` | number | unset | Max audio size before splitting (provider limit applies if lower). |
 | `--splitOverlapSeconds` | number | `2` | Overlap seconds between chunks when splitting. |
 | `--language` | string | `en_us` | Language code used when manual. |

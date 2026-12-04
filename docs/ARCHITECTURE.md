@@ -1,4 +1,4 @@
-<!-- doc-version: 0.43.7 -->
+<!-- doc-version: 0.44.0 -->
 # Media2Text Architecture (youtube2text Engine)
 
 > Version: 0.41.1 source; 0.39.3 NAS runtime
@@ -153,7 +153,8 @@ Implemented approach (Phase 0):
 3. If still undetected, enable provider automatic language detection (AssemblyAI `language_detection: true`, OpenAI Whisper by omitting language).
 
 Audio size limits:
-- Providers declare a max upload size (e.g., OpenAI Whisper 25 MB, Deepgram 2 GB).
+- Providers declare a max upload size (e.g., OpenAI 25 MB decimal, 25,000,000 bytes; Deepgram 2 GB).
+- Timestamps are required (D-030). The OpenAI model table (`src/transcription/openai/models.ts`) says which models return them; a model without them is refused before any request, and an answer whose spoken segments lack usable times is withheld under `output/_untimed/` instead of being delivered. See `docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md`.
 - If an audio file exceeds the effective limit, the pipeline splits it into chunks with overlap, transcribes each chunk, then merges timestamps while trimming the overlap region.
 
 Persist detected language in per-video `.meta.json` for later UI/RAG use.

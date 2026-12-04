@@ -61,14 +61,15 @@ test("provider name matches configured sttProvider", () => {
   assert.equal(whisperProvider.name, "openai_whisper");
 });
 
-test("OpenAI provider timeout does not override the 25MB audio limit", () => {
+test("OpenAI provider timeout does not override the 25 MB (decimal) audio limit", () => {
   const config = configSchema.parse({
     sttProvider: "openai_whisper",
     openaiApiKey: "test",
     providerTimeoutMs: 120000,
   });
   const provider = createTranscriptionProvider(config);
-  assert.equal(provider.getCapabilities().maxAudioBytes, 25 * 1024 * 1024);
+  // The published limit is 25 MB: 25,000,000 bytes, not 25 MiB (26,214,400).
+  assert.equal(provider.getCapabilities().maxAudioBytes, 25_000_000);
 });
 
 test("sttProvider=assemblyai accepts multi-key config", () => {

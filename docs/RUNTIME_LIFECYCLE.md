@@ -5,6 +5,78 @@ creating test containers, temporary readers, clones or snapshots. A Dossier is a
 curated project view and durable records; its helper container is not the record.
 Retaining evidence does not require retaining successful disposable runtimes.
 
+## Validation processes and temporary files
+
+Each hook or command owns its disposable children and scratch files. Prefer
+streaming and a single explicit closeout. An ordinary edit must not start a
+history scan. Run the full validator at the established closeout and propagate
+its verdict. A timeout, cancellation or missing result leaves the check incomplete.
+
+Before adding or enabling a producer, test success, failure, cancellation and
+loss of its parent on each supported host. Verify that the run has no surviving
+children or scratch files after each test. Concurrent sessions and linked
+worktrees must preserve each other's work. When the OS cannot guarantee cleanup
+after a crash, retain the exact run identity for reconciliation before a retry.
+Reuse existing evidence for a normal hook; avoid a persistent receipt per edit.
+If ownership is ambiguous, report the residue and suspend that producer.
+Cleanup may remove only verified disposable resources of that run. Preserve
+user files, active baselines, backups, review evidence and unknown objects.
+
+Session startup can retire empty expired slot directories. All slots containing state remain available for resume and accumulate in the
+worktree Git directory under .dockit/session-baselines until session-end
+evidence is available. Startup skips their contents without launching a process.
+
+Existing adopters should remove only the DocKit history reminder from their
+project, local and user Write/Edit hook settings. Select the command running
+dockit-validate-session.sh with both handoff-date and history-entry. Remove
+only its hook object and drop an enclosing array only if empty. Check
+an edit burst and a deliberately failing explicit closeout on the actual host.
+A source change alone cannot establish host cancellation or retirement.
+
+## Stop process ownership
+
+The Claude Stop hook invokes `scripts/dockit-session-gate.sh --stop` through
+Git Bash/POSIX sh and uses `scripts/dockit-stop.py` as the launcher. Python 3
+must be installed as `python` on native Windows or `python3` on POSIX.
+Claude Code 2.1.295+ is required for `onFailure: block`. A startup failure
+blocks the hook. The validation worker inherits the selected Python executable.
+
+Each call has a fifteen-second deadline inside the twenty-second hook deadline.
+The earlier eight-second budget rejected real OCTA closes despite process
+retirement. The measured Windows overhead requires margin; the deadline still
+returns incomplete and retires the owned family. This does not waive checks or
+restart repeated per-edit scans.
+POSIX uses a private session/process group and a guardian pipe. Windows enrolls
+the launcher in a kill-on-close Job Object before creating validation workers
+and watches the caller through Git Bash forwarding processes. Completion,
+client death and timeout retire the owned validation family. These guards do
+not delete project files or enumerate other running validation sessions.
+The internal `--guarded-stop-worker` mode belongs to this launcher.
+
+The real validator retains document failures and Stop recursion protection.
+Explicit manual validation remains available without the short Stop deadline.
+A timeout reports incomplete validation and retires the family. It must not be
+interpreted as a passing documentation check.
+
+Qualification uses `scripts/test-stop-lifecycle.py` for abrupt launcher/client
+loss, deadline, unrelated concurrent session survival and failing-document
+behavior. The native client probe additionally observed all 47 processes in its
+parent Job Object retired after abrupt client exit. That test used a local API
+fixture with the installed Claude client. Adopter acceptance still requires
+checking the installed hooks and interpreter on that host.
+
+Trace uses `scripts/dockit-trace-check.py` adjacent to the validator.
+It resolves Git objects and metadata in batches, then checks the full history.
+Idea continuity owns one Git object reader per referenced repository during
+validation, reaps it in a finally block, and retains at most 256 immutable
+historical texts totaling 16 MiB per checker. These caches exist only in memory
+during the invocation. Worktree and mutable HEAD reads use the normal route.
+
+Adoption of this follow-up includes both helpers and explicitly updating the
+idea index's validator_sha256 to the exact installed idea helper. Verify full
+Stop on the actual adopted repository before reenabling it. Synthetic fixtures
+alone did not reveal the cost of large real histories in version 4.21.5.
+
 ## Required execution contract
 
 Before creation, persist an external private run manifest with project, task,

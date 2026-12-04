@@ -41,6 +41,7 @@ import { listCachedCatalogs, readCatalogByChannelId, safeCatalogId } from "../yo
 import { getSettingsResponse, patchSettings } from "./settings.js";
 import { applySettingsToConfig, readSettingsFile, readSettingsFileSync, sanitizeNonSecretSettings } from "../config/settings.js";
 import { CredentialError, legacyKeys, openCredentialStore } from "../credentials/store.js";
+import { assertTimedSttConfig, SttTimingError, sttTimingProblem, sttTimingProblemText } from "../transcription/timing.js";
 import { validateAdminProofSecret } from "../credentials/adminProof.js";
 import { credentialRoutes } from "../credentials/routes.js";
 import {
@@ -321,8 +322,12 @@ export async function startApiServer(config: AppConfig, opts: ServerOptions) {
   });
   const transcriptStore = new TranscriptStore(config.outputDir);
   const mediaJobStore = new MediaJobStore(config.outputDir, (intakeId) => {
-    if (!credentialStore) return;
+    // Timestamps are required: an intake is not admitted while the effective
+    // configuration could hand it to a model without them, with or without the
+    // account registry.
     const effective = effectiveConfigSync();
+    assertTimedSttConfig(effective);
+    if (!credentialStore) return;
     const provider = effective.sttProvider;
     // With automatic failover on, a key already marked rejected/exhausted is skipped here.
     const pin = credentialStore.pinForNewWork(provider, `intake:${intakeId}`);
@@ -1199,6 +1204,14 @@ export async function startApiServer(config: AppConfig, opts: ServerOptions) {
           badRequest(res, "Invalid settings payload");
           return;
         }
+        const wantedModel = parsed.data.settings.openaiWhisperModel;
+        const timing = typeof wantedModel === "string" ? sttTimingProblem({ openaiWhisperModel: wantedModel }) : undefined;
+        if (timing) {
+          // Refused before it is stored: a saved model without timestamps would
+          // stop every new job, and an automatic account change could reach it.
+          json(res, 400, { error: timing.code, message: sttTimingProblemText(timing) });
+          return;
+        }
         const updated = await patchSettings(config, { settings: parsed.data.settings });
         json(res, 200, updated);
         return;
@@ -1976,6 +1989,8 @@ export async function startApiServer(config: AppConfig, opts: ServerOptions) {
       return notFound(res);
     } catch (error) {
       if (error instanceof CredentialError) { json(res, 409, { error: error.code }); return; }
+      // A local configuration refusal with a fixed text; nothing reached a provider.
+      if (error instanceof SttTimingError) { json(res, 409, { error: error.code, message: error.message }); return; }
       const err = error instanceof Error ? error : new Error(String(error));
       console.error("[api] Unhandled error:", err);
       json(res, 500, { error: "internal_error", message: "Internal server error" });

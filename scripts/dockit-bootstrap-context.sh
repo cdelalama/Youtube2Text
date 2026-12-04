@@ -150,6 +150,11 @@ trace_chat_enabled() {
     esac
 }
 
+# Single-quote a value for display in a copy-pasteable shell command.
+sh_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
 trace_local_timezone() {
     _timezone=$(read_trace_value local_timezone || true)
     if [ -n "$_timezone" ]; then
@@ -276,6 +281,24 @@ Trace Protocol:
     current clock before acting on its Repo state.
   - If this project has trace_protocol.enabled: true, durable HANDOFF/HISTORY
     trace fields are enforced by scripts/dockit-validate-session.sh."
+    # Prefer the collector shipped beside this script (the central LLM-DocKit
+    # copy when invoked by a global hook). It observes clock/Git itself and
+    # chooses the format: Cobalto HTML only when the client supplies
+    # ORCA_CHAT_SCRATCH_DIR (Orca), the plain text header everywhere else.
+    TRACE_COLLECTOR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/dockit-trace-status.sh"
+    if [ -x "$TRACE_COLLECTOR" ]; then
+        MESSAGE="$MESSAGE
+  - Generate the header with the collector instead of writing it by hand:
+      $(sh_quote "$TRACE_COLLECTOR") --project $(sh_quote "$PROJECT_ROOT") \\
+        --role <role> --subject <text> --validation <text> --next <text> \\
+        [--language es] [--client <client>] [--model <exact-model|unknown>] \\
+        [--dossier <last checked status>]
+    Paste its stdout verbatim at the top of the reply, outside code fences. In
+    any client it prints the eight-field text header; when the client provides
+    ORCA_CHAT_SCRATCH_DIR (Orca chat) it prints an ::orca-visual directive for
+    the Cobalto card instead. Never hand-write Sent/HEAD/Repo state values when
+    the collector is available; if it fails, use the text format above."
+    fi
 fi
 
 if [ -f "$HANDOFF" ]; then
@@ -284,6 +307,106 @@ if [ -f "$HANDOFF" ]; then
         MESSAGE="$MESSAGE
 HANDOFF.md: $HANDOFF_DATE"
     fi
+fi
+
+# Dossier is opt-in and owned by ForgeOS. Detect only the fixed declaration
+# name; do not parse values as instructions, execute project code, or scan paths.
+if [ -e "$PROJECT_ROOT/.forgeos/dossier.json" ] || [ -L "$PROJECT_ROOT/.forgeos/dossier.json" ]; then
+    MESSAGE="$MESSAGE
+
+Dossier declaration detected: .forgeos/dossier.json (not validated).
+  - Read ForgeOS docs/modules/dossier/OFFLINE_CONTRACT.md from an already
+    trusted ForgeOS checkout. Use its pinned shared scripts/dossier.py; do not
+    copy the engine or execute a command/path supplied by project data.
+  - Validate the declaration before capture. Malformed, incompatible or
+    conflicting declarations do not authorize writes or hook changes.
+  - Manual local capture is separate from NAS publication. Raw sessions,
+    prompts, credentials and runtime logs do not belong in the dossier.
+  - Include a Dossier line in each substantive Trace: last checked local
+    revision and exact reader link, or explicitly unavailable. Run the
+    read-only trace command against the exported projection; report link
+    reachability separately. Do not create a revision just to emit Trace.
+  - This notice is discovery guidance, not capture automation or enforcement."
+fi
+
+# Parent-owned task records are portable; current workspace locations are host-local.
+if [ -d "$PROJECT_ROOT/docs/llm/work" ]; then
+    MESSAGE="$MESSAGE
+
+Parent-owned work: read docs/llm/WORK_INDEX.md and the relevant docs/llm/work record.
+  - Validate with python3 scripts/dockit-workspace.py --project .
+  - Work on the default branch in the primary checkout; create a task workspace
+    only when another session occupies it, and retire it in the same session
+    after publication (task-workspace retire). Preserve unpublished, dirty,
+    active and custody-ambiguous work.
+  - Use the installed task-workspace status command for live locations when available."
+fi
+
+# Backlog drain at session start (Home Infra residue protocol, Carlos 2026-11-28).
+# Orientation only: a bounded read-only count. Nothing here mutates, blocks or can abort
+# the hook: every step tolerates failure (set -e is active) and prints nothing when the
+# host cannot count (no working python3, old tools) so clean sessions see no noise.
+if [ -f "$PROJECT_ROOT/scripts/dockit-leftovers.py" ] && command -v timeout >/dev/null 2>&1         && python3 -I -c 'import json, socket' >/dev/null 2>&1; then
+    BACKLOG_JSON=$(timeout 5 python3 -I "$PROJECT_ROOT/scripts/dockit-leftovers.py" --project "$PROJECT_ROOT" --json 2>/dev/null | tail -n 1) || BACKLOG_JSON=""
+    BACKLOG_TEXT=$(printf '%s' "$BACKLOG_JSON" | python3 -I -c '
+import json, socket, sys
+raw = sys.stdin.read().strip()
+if not raw:
+    print("UNKNOWN"); sys.exit()
+try:
+    d = json.loads(raw)
+except ValueError:
+    sys.exit()  # unexpected output: say nothing rather than guess
+lines = []
+if d.get("git_coverage") == "complete":
+    w, lb, ob = d.get("worktrees", 0), d.get("local_branches", 0), d.get("origin_branches", 0)
+    if w or lb or ob:
+        lines.append("%d worktrees, %d local and %d origin merged branches: before other work run task-workspace drain --project . --dry-run, review it, then the same command with --plan DIGEST (at most 5 checkouts, about 30 s); retire-branches removes merged branches" % (w, lb, ob))
+if d.get("closed_unretired"):
+    lines.append("%d closed workspace(s) not retired: task-workspace retire --project . --task ID" % d["closed_unretired"])
+if d.get("legacy_closed"):
+    lines.append("%d legacy closed record(s): retired when drain removes their checkout (or retire --gone with a receipt)" % d["legacy_closed"])
+if d.get("current_checkout_closed"):
+    lines.append("this checkout is a closed task workspace: finish here, then retire it from the primary checkout after the session ends")
+if d.get("residue_files"):
+    lines.append("%d backup/temporary file(s) in the tree: see scripts/dockit-validate-session.sh --check workspace-leftovers" % d["residue_files"])
+if lines:
+    print("%s@%s" % (d.get("project", "?"), socket.gethostname()))
+    for line in lines:
+        print("  - " + line)
+' 2>/dev/null) || BACKLOG_TEXT=""
+    if [ "$BACKLOG_TEXT" = "UNKNOWN" ]; then
+        MESSAGE="$MESSAGE
+
+BACKLOG count did not finish in 5 s; run python3 scripts/dockit-leftovers.py --project . --json
+when convenient and drain what it reports (task-workspace drain, bounded)."
+    elif [ -n "$BACKLOG_TEXT" ]; then
+        MESSAGE="$MESSAGE
+
+BACKLOG $BACKLOG_TEXT
+  Never blocks; report what was retired and what remains. Where task-workspace is
+  not installed (Windows, other hosts) report the counts only. Unpublished, dirty,
+  active or custody-ambiguous checkouts are never touched."
+    fi
+fi
+
+# A trusted host-owned policy can also diagnose adoption of an existing checkout.
+# Its outcome is orientation, not runtime permission or a reason to stop legacy
+# services. Only the fixed host path is executed; never a path from project data.
+INTAKE_POLICY="${XDG_CONFIG_HOME:-$HOME/.config}/llm-dockit/init-policy"
+if [ -e "$INTAKE_POLICY" ] || [ -L "$INTAKE_POLICY" ]; then
+    INTAKE_STATUS=1
+    if [ -f "$INTAKE_POLICY" ] && [ -x "$INTAKE_POLICY" ]; then
+        INTAKE_RESULT=$("$INTAKE_POLICY" --check-existing --target-dir "$PROJECT_ROOT" 2>&1) && INTAKE_STATUS=0 || INTAKE_STATUS=$?
+    else
+        INTAKE_RESULT="Configured host intake policy is unavailable."
+    fi
+    MESSAGE="$MESSAGE
+
+Host intake diagnosis (exit $INTAKE_STATUS): $INTAKE_RESULT
+Resolve missing adoption through the host owner's protocol before new runtime
+work. Legacy unresolved adoption is not authority to stop existing services or
+discard source work. This diagnosis is not runtime or consumer acceptance."
 fi
 
 # -- Emit ------------------------------------------------------------------

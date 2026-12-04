@@ -1,4 +1,5 @@
 import { CredentialError } from "../credentials/store.js";
+import { SttTimingError } from "../transcription/timing.js";
 import type { IntakeCredentialSelection } from "./store.js";
 import { randomUUID } from "node:crypto";
 import type { RunManager, RunRecord } from "../api/runManager.js";
@@ -193,6 +194,11 @@ export class IntakeWorker {
     let run;
     try { run = this.manager.createRun(runRequest); }
     catch (error) {
+      if (error instanceof SttTimingError) {
+        // Nothing was sent to a provider; the intake fails with a fixed reason.
+        this.store.markIntakeFailed(intake.intakeId, owner, "running", error.code, error.message);
+        return;
+      }
       if (!(error instanceof CredentialError)) throw error;
       this.store.markIntakeFailed(intake.intakeId, owner, "running",
         error.code === "credential_revoked_local" ? error.code : "stt_account_unavailable", error.code);

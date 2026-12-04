@@ -1576,6 +1576,31 @@ button.m2t-tr {
   font-size: 12px;
 }
 
+.m2t-model-states-title {
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+
+.m2t-model-states {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.m2t-model-states li {
+  border-left: 2px solid var(--hair);
+  padding-left: 9px;
+  overflow-wrap: anywhere;
+}
+
+.m2t-model-states li[data-available="false"] {
+  color: var(--dim);
+}
+
 .m2t-form-row {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);

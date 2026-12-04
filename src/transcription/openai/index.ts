@@ -13,8 +13,13 @@ import {
   type ProviderRefusalKind,
 } from "../errors.js";
 import { fetchWithTimeout, isAbortError } from "../../utils/fetch.js";
+import { SttTimingError, sttTimingProblem } from "../timing.js";
+import { findOpenAiModel, type OpenAiTranscriptionModel } from "./models.js";
 
-const DEFAULT_MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+// "Files can be up to 25 MB" (speech-to-text guide, read 2026-12-04): decimal
+// megabytes. The binary reading (26,214,400 bytes) would let a file between the
+// two through unsplit, to be refused by the service.
+const DEFAULT_MAX_AUDIO_BYTES = 25_000_000;
 const PROVIDER = "OpenAI Whisper";
 
 export function getOpenAiWhisperCapabilities(
@@ -36,6 +41,7 @@ type OpenAiWhisperResponse = {
   text?: string;
   language?: string;
   segments?: OpenAiSegment[];
+  languages?: Array<{ code?: unknown }>;
 };
 
 // 429 codes the error-codes guide documents as billing, spend or quota refusals
@@ -88,6 +94,76 @@ function segmentsToUtterances(segments: OpenAiSegment[] | undefined) {
   }));
 }
 
+/**
+ * Form fields that depend on the model, in the order they are appended.
+ *
+ * `verbose_json` (whisper-1) is exactly what this adapter always sent.
+ * `json_languages` (gpt-transcribe) follows the documented request: default
+ * JSON, and `languages[]` instead of the singular `language`, never both. It is
+ * a tested description of the contract only: `transcribe()` below refuses every
+ * model without timestamps before it builds a request, so no ordinary or
+ * automatic path can reach it. It was not exercised against the live service.
+ */
+export function openAiRequestFields(
+  model: OpenAiTranscriptionModel,
+  opts: Pick<TranscriptionOptions, "languageCode" | "languageDetection">
+): Array<[string, string]> {
+  const fields: Array<[string, string]> = [["model", model.id]];
+  const useAutoLanguage = opts.languageDetection === true || !opts.languageCode;
+  const language = useAutoLanguage ? undefined : normalizeOpenAiLanguage(opts.languageCode);
+  if (model.codec === "verbose_json") {
+    fields.push(["response_format", "verbose_json"]);
+    if (language) fields.push(["language", language]);
+    return fields;
+  }
+  fields.push(["response_format", "json"]);
+  if (language) fields.push(["languages[]", language]);
+  return fields;
+}
+
+/**
+ * Normalises a successful answer. Times come only from the provider's own
+ * segments; a model that sends none yields no utterance at all, never an
+ * utterance with a made-up or zero time, and no speaker, confidence or
+ * duration is invented for either codec.
+ */
+export function parseOpenAiResponse(
+  model: OpenAiTranscriptionModel,
+  data: OpenAiWhisperResponse,
+  opts: Pick<TranscriptionOptions, "languageCode">
+): {
+  text: string | undefined;
+  utterances: ReturnType<typeof segmentsToUtterances>;
+  languageCode: string | undefined;
+  /** Every language the model reported, in its order. Empty when it reported none. */
+  detectedLanguages: string[];
+} {
+  if (model.codec === "verbose_json") {
+    const utterances = segmentsToUtterances(data.segments);
+    const text = data.text?.trim() || utterances.map((u) => u.text ?? "").join(" ").trim();
+    return {
+      text: text.length > 0 ? text : undefined,
+      utterances,
+      // Unchanged behaviour of this codec: the operator's language stands in
+      // when the service names none.
+      languageCode: data.language ?? normalizeOpenAiLanguage(opts.languageCode),
+      detectedLanguages: typeof data.language === "string" && data.language ? [data.language] : [],
+    };
+  }
+  const text = typeof data.text === "string" ? data.text.trim() : "";
+  const detectedLanguages = (Array.isArray(data.languages) ? data.languages : [])
+    .map((entry) => (typeof entry?.code === "string" ? entry.code.trim() : ""))
+    .filter((code) => code.length > 0);
+  return {
+    text: text.length > 0 ? text : undefined,
+    utterances: [],
+    // `languages: []` means the model made no reliable prediction. A hint the
+    // operator sent is not a detection, so it is never reported as one.
+    languageCode: detectedLanguages[0],
+    detectedLanguages,
+  };
+}
+
 export class OpenAiWhisperProvider implements TranscriptionProvider {
   name: "openai_whisper" = "openai_whisper";
   private maxAudioBytesOverride?: number;
@@ -108,22 +184,23 @@ export class OpenAiWhisperProvider implements TranscriptionProvider {
   }
 
   async transcribe(audioPath: string, opts: TranscriptionOptions): Promise<TranscriptJson> {
+    // Timestamps are required: a model without them, or one this code base does
+    // not know, is refused here, before the audio is read or anything is sent.
+    // This is a local configuration error, never a provider refusal, so it can
+    // not start an automatic change of key or account.
+    const model = findOpenAiModel(this.model);
+    const problem = sttTimingProblem({ openaiWhisperModel: this.model });
+    if (!model || problem) {
+      throw new SttTimingError(problem ?? { code: "stt_model_unknown", provider: "openai_whisper", reason: "unknown_model" });
+    }
+
     const timeoutMs = opts.providerTimeoutMs ?? this.timeoutMs;
     const buffer = await fs.readFile(audioPath);
     const fileName = basename(audioPath);
     const file = new File([buffer], fileName);
     const form = new FormData();
     form.append("file", file);
-    form.append("model", this.model);
-    form.append("response_format", "verbose_json");
-
-    const useAutoLanguage = opts.languageDetection === true || !opts.languageCode;
-    if (!useAutoLanguage) {
-      const normalized = normalizeOpenAiLanguage(opts.languageCode);
-      if (normalized) {
-        form.append("language", normalized);
-      }
-    }
+    for (const [name, value] of openAiRequestFields(model, opts)) form.append(name, value);
 
     // Checked outside the request block so that a local cancellation or a
     // revoked key is never reported as a provider failure.
@@ -163,18 +240,15 @@ export class OpenAiWhisperProvider implements TranscriptionProvider {
       // The request was accepted; an unreadable answer is never a refusal.
       throw new ProviderError({ provider: PROVIDER, category: "invalid-response", status: res.status });
     }
-    const utterances = segmentsToUtterances(data.segments);
-    const text =
-      data.text?.trim() ||
-      utterances.map((u) => u.text ?? "").join(" ").trim();
+    const parsed = parseOpenAiResponse(model, data, opts);
 
     return {
       id: `openai-${Date.now()}`,
       provider_transcript_id: null,
       status: "completed",
-      text: text.length > 0 ? text : undefined,
-      utterances,
-      language_code: data.language ?? normalizeOpenAiLanguage(opts.languageCode),
+      text: parsed.text,
+      utterances: parsed.utterances,
+      language_code: parsed.languageCode,
       provider: "openai_whisper",
     };
   }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Media2Text API
-  version: 0.43.7
+  version: 0.44.0
   description: |
     Minimal local HTTP API for Media2Text, backed by the youtube2text engine.
     Notes:
@@ -464,6 +464,10 @@ paths:
       description: |
         Updates persisted non-secret defaults in `output/_settings.json`.
         Send `null` for a key to clear it (remove it from the settings file).
+        Timestamps are required for ordinary transcription: an `openaiWhisperModel`
+        that returns none (`stt_model_without_timestamps`) or that this version does
+        not know (`stt_model_unknown`) is refused with 400 and nothing is stored.
+        `GET /providers` lists the state of each known model.
       requestBody:
         required: true
         content:
@@ -1863,7 +1867,7 @@ components:
 
     ProviderCapability:
       type: object
-      required: [id, maxAudioBytes, supportsDiarization]
+      required: [id, maxAudioBytes, supportsDiarization, supportsTimestamps]
       properties:
         id:
           type: string
@@ -1872,6 +1876,33 @@ components:
           type: integer
         supportsDiarization:
           type: boolean
+        supportsTimestamps:
+          type: boolean
+          description: Every request this service makes to the provider returns timed utterances. Timestamps are required for ordinary transcription.
+        models:
+          type: array
+          description: Per-model state for a provider whose timestamps depend on the model (OpenAI only).
+          items:
+            $ref: "#/components/schemas/ProviderModelState"
+
+    ProviderModelState:
+      type: object
+      required: [id, timestamps, available, unavailableReason, retiresOn]
+      properties:
+        id:
+          type: string
+        timestamps:
+          type: string
+          enum: [segment, none]
+        available:
+          type: boolean
+          description: True when ordinary transcription may use the model. A model without timestamps is never available.
+        unavailableReason:
+          type: [string, "null"]
+          enum: [no_timestamps, unknown_model, null]
+        retiresOn:
+          type: [string, "null"]
+          description: Shutdown date announced by the provider (ISO date), if any.
 
     ProvidersListResponse:
       type: object

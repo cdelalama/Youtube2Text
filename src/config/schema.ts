@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sttTimingProblem, sttTimingProblemText } from "../transcription/timing.js";
 
 const safePathString = z
   .string()
@@ -54,6 +55,12 @@ const configObjectSchema = z.object({
 });
 
 export const configSchema = configObjectSchema.superRefine((cfg, ctx) => {
+  // Timestamps are required whichever provider is active: an automatic account
+  // change may hand work to an OpenAI account, and it keeps this model.
+  const timing = sttTimingProblem(cfg);
+  if (timing) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: sttTimingProblemText(timing), path: ["openaiWhisperModel"] });
+  }
   // API bootstrap may have only a private registry. Resolution still fails closed before work.
   if (cfg.credentialRegistryEnabled) return;
   if (cfg.sttProvider === "assemblyai" && !cfg.assemblyAiApiKey) {

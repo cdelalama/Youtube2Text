@@ -48,7 +48,7 @@ async function runAudioCase(maxItemMinutes: number) {
     getCapabilities: () => ({ supportsDiarization: true }),
     transcribe: async () => {
       providerCalls += 1;
-      return { id: "transcript-1", status: "completed", text: "hello" };
+      return { id: "transcript-1", status: "completed", text: "hello", utterances: [{ start: 0, end: 900, text: "hello" }] };
     },
   };
 

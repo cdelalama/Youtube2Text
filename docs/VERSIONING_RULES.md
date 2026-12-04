@@ -1,4 +1,4 @@
-<!-- doc-version: 0.43.7 -->
+<!-- doc-version: 0.44.0 -->
 # Versioning Rules
 
 ## Scope

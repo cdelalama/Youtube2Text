@@ -1148,10 +1148,16 @@ export function MediaConsole({ initialScreen = "status" }: { initialScreen?: Scr
 
   function renderSettings() {
     const providerOptions = providers.length > 0 ? providers : [
-      { id: "assemblyai", maxAudioBytes: 0, supportsDiarization: true },
-      { id: "deepgram", maxAudioBytes: 0, supportsDiarization: true },
-      { id: "openai_whisper", maxAudioBytes: 0, supportsDiarization: false },
+      { id: "assemblyai", maxAudioBytes: 0, supportsDiarization: true, supportsTimestamps: true },
+      { id: "deepgram", maxAudioBytes: 0, supportsDiarization: true, supportsTimestamps: true },
+      { id: "openai_whisper", maxAudioBytes: 0, supportsDiarization: false, supportsTimestamps: true },
     ] as ProviderCapability[];
+    // Timestamps are required. The API says which OpenAI models return them;
+    // a model without them is shown with its reason and cannot be chosen.
+    const openAiModels = providerOptions.find((provider) => provider.id === "openai_whisper")?.models ?? [];
+    const openAiModelInUse = settings?.effective?.openaiWhisperModel ?? "whisper-1";
+    const retirementDate = (iso: string) =>
+      new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     return (
       <section className="m2t-page">
         <PageIntro title={t(lang, "Ajustes", "Settings")} text={t(lang, "Elige cómo transcribir y gestiona las cuentas de tus proveedores.", "Choose how to transcribe and manage your provider accounts.")} />
@@ -1174,8 +1180,31 @@ export function MediaConsole({ initialScreen = "status" }: { initialScreen?: Scr
             <div className="m2t-provider-options">
               <span>AssemblyAI: diarization · punctuation</span>
               <span>Deepgram: {settings?.effective?.deepgramModel ?? "nova-3"} · smart format</span>
-              <span>Whisper: verbose_json · no diarization</span>
+              <span>OpenAI: {openAiModelInUse} · {t(lang, "sin diarización", "no diarization")}</span>
             </div>
+            <p>{t(lang, "Los tiempos son obligatorios. Media2Text los pide a los tres servicios y comprueba que cada respuesta los trae: si a un resultado le faltan, no se entrega y queda guardado aparte para revisarlo. Un modelo que no devuelve tiempos no se puede elegir ni recibe trabajos por el cambio automático de cuenta.",
+              "Timestamps are required. Media2Text asks all three services for them and checks that each answer carries them: a result that lacks them is not delivered and is kept apart for review. A model that returns no timestamps cannot be chosen and receives no work through the automatic account change.")}</p>
+            {openAiModels.length > 0 ? (
+              <>
+                <p className="m2t-model-states-title">{t(lang, "Modelos de OpenAI que conoce esta versión:", "OpenAI models this version knows:")}</p>
+                {/* role="list": Safari drops list semantics when list-style is none. */}
+                <ul className="m2t-model-states" role="list">
+                  {openAiModels.map((model) => (
+                    <li key={model.id} data-available={model.available}>
+                      <strong>{model.id}</strong>{" — "}
+                      {model.available
+                        ? t(lang, "disponible; devuelve tiempos por segmento", "available; returns segment timestamps")
+                        : model.unavailableReason === "no_timestamps"
+                          ? t(lang, "no disponible: no devuelve tiempos. Su texto solo serviría con una alineación de tiempos aparte, que todavía no existe aquí.",
+                            "not available: it returns no timestamps. Its text would only be usable with a separate timing alignment, which does not exist here yet.")
+                          : t(lang, "no disponible: modelo no reconocido por esta versión", "not available: model not known to this version")}
+                      {model.retiresOn ? <> · {t(lang, "OpenAI anuncia su retirada el", "OpenAI announces its shutdown on")} <time dateTime={model.retiresOn}>{retirementDate(model.retiresOn)}</time></> : null}
+                      {model.id === openAiModelInUse ? <> · {t(lang, "es el modelo configurado", "this is the configured model")}</> : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </div>
           <div className="m2t-panel">
             <div className="m2t-panel-head"><strong>{t(lang, "Comentarios", "Comments")}</strong><FeatureBadge state="LIVE" /></div>

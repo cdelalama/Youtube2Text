@@ -1,6 +1,105 @@
-Last Updated: 2026-11-20 - Claude (Opus 5.5) (task-workspace dispositions: all ten youtube2text worktrees closed; Codex shared tooling installation of the same day preserved).
+Last Updated: 2026-12-04 - Claude (claude-fable-5-2), executor (LLM-DocKit 4.30.0 adopted in source; earlier dated sections preserved).
 
-- Version: 0.43.7 source tooling update; observed NAS runtime remains 0.43.6.
+- Version: 0.44.0 source, independently reviewed and ready for publication (required timestamps; see the 2026-12-04 section below); not installed, observed NAS runtime remains 0.43.6.
+- LLM-DocKit (2026-12-04): at Carlos's request this checkout moved from the recorded 4.12.3 identity to 4.30.0 (25b6282) by one full sync without --force, 0 conflicts. Tooling and documentation only; nothing was built or deployed. No Git hook was installed and the opt-in pre-push gate is not adopted. Receipt: docs/llm/DOCKIT_ADOPTION.md. It is published together with 0.44.0 by the reviewing session.
+
+Previous status line (2026-11-20, Claude Opus 5.5): version 0.43.7 source tooling update.
+
+## Required timestamps and gpt-transcribe: source 0.44.0 reviewed and ready, not installed - 2026-12-04
+
+Last Updated: 2026-12-04 - Claude (claude-fable-5-2, high effort), executor. The
+requesting parent session (Codex/GPT, exact model not visible to the author) is
+advisor and independent auditor. Its source audit is GO and its browser review
+passed (docs/llm/REVIEWS.md); it makes the commit that publishes this state.
+
+What Carlos asked (2026-12-04, relayed verbatim; quoted in
+docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md): the latest LLM-DocKit first;
+then adapt the adapter to OpenAI's new gpt-transcribe, be told how good it is
+compared with whisper-1, be able to rotate, and have the agents study the best
+option. On learning that the new model returns no times he said that times are
+fundamental and that they are needed: D-030.
+
+What the provider documents today: gpt-transcribe returns text and detected
+languages only; timestamps exist only for whisper-1; whisper-1 and the gpt-4o
+transcription models are shut down on 2027-02-26. So no OpenAI model with
+documented timestamps outlives that date.
+
+What Carlos can use today: exactly what he had. The NAS runs 0.43.6 with
+Deepgram nova-3 active; nothing was installed, called, charged or changed
+there. Nothing below is installed.
+
+What this source does once it is installed:
+
+- A model without timestamps (gpt-transcribe) or unknown to this version cannot
+  be chosen and never receives work, by itself or through the automatic account
+  change. It is refused before any provider request: at start-up, in Settings,
+  in a run request, when a run or an intake is admitted, and where every
+  provider is built.
+- What a service returned is checked before delivery. Every spoken segment
+  needs a usable start and end, and for a split recording each piece's own
+  answer is checked as well as the merged result. If it fails, nothing is
+  delivered, the paid answer is kept privately under the output directory of
+  that installation at _untimed/<run>/<item>-<digest>.json, the item fails with
+  a sentence naming that file, and the work is not sent again anywhere.
+- Rotation is unchanged in its rules (D-028, D-029) and now always lands on a
+  timed service: Deepgram, AssemblyAI, or OpenAI with whisper-1.
+- Settings lists the OpenAI models this version knows and says in words which
+  one has times, which one does not and why, and when OpenAI shuts whisper-1
+  down. GET /providers carries the same.
+- The documented gpt-transcribe request and answer are written down as two
+  tested functions that nothing dispatches. It is a prepared foundation, not a
+  migration.
+- OpenAI's size limit is corrected to its advertised 25,000,000 bytes.
+
+How good gpt-transcribe is: not measured. The provider recommends it and lists
+it cheaper (0.0045 against 0.006 USD per minute); the pages give no error
+figure. Its text cannot be delivered here without times. A measurement on
+Carlos's recordings is proposed in the report and needs his approval and an
+amount; it was not run.
+
+Recommendation: keep Deepgram as the active service and AssemblyAI as the
+alternative (the automatic change stays off until Carlos turns it on), keep
+whisper-1 available until OpenAI stops it, and do not send ordinary work to
+gpt-transcribe. Using its text needs a timing source that does not exist here:
+that route is blocked until someone chooses and validates an aligner, which
+nobody has decided to do.
+
+Not done, and not claimed: no provider call or real audio; no quality
+benchmark; no installation on the NAS; no credential, account, budget or
+failover change; no alignment.
+
+Validation. By the author, with local data only: full suite 299 passed, 0
+failed, exit 0 (2026-12-04 20:48 UTC; the baseline before this work was 280);
+backend build; API contract check; version, naming and version-sync checks;
+session validator; idea check against the explicit baseline a147421. By the
+reviewing session: web build, and the built interface in an isolated browser
+with synthetic credentials (login, the model list and its reason at 1440 and
+390 pixels, the refused settings change answering 400, logout).
+
+### Open work - next concrete step
+
+The agent qualifies and proposes the installation of 0.44.0 on the NAS with
+docs/operations/DEPLOY_PLAYBOOK.md; that is a separate step with its own gates
+and Carlos's go-ahead, and nothing was installed by this work. Carlos will know
+it is installed when Settings lists the OpenAI models with gpt-transcribe marked
+as not available. The reviewing session refreshes the Dossier after publishing
+(new decision D-030 and a changed recommendation). Decisions left for Carlos,
+without urgency: whether to measure quality on his recordings and with what
+amount; whether alignment is worth researching (until then gpt-transcribe stays
+unusable here); and what to do with OpenAI accounts before 2027-02-26. Earlier work keeps its own scope and priority: the
+account delivery witness, the failover switch he may turn on, M1-M3 and the
+long-recording economics.
+
+### Trace Anchor
+
+- Role: executor
+- Sent: 2026-12-04 21:49:54 CET (20:49:54 UTC)
+- Subject: D-030 required timestamps; model-aware OpenAI adapter; gpt-transcribe prepared and not dispatched; LLM-DocKit 4.30.0
+- Resulting state: written on top of a1474214b908480cb9bcaf10af76eb9f31ac3b14 and published by the reviewing session's commit; version=0.44.0; gate=source cleared, installation not started
+- Repo state: primary checkout on main; the author left the work uncommitted for the reviewing session, which publishes it
+- Validation: full suite 299 of 299, backend build, API contract, version, naming, session validator and explicit idea check by the author; web build and isolated browser review by the reviewing session
+- Next gate: installation qualification through docs/operations/DEPLOY_PLAYBOOK.md, with Carlos's go-ahead
+- Dossier: refresh_required (new decision D-030 and a changed recommendation); the curated source is updated in docs/operations/DOSSIER_STATUS.md; capture and sharing are done by the reviewing session after publication
 - Task workspaces (2026-11-20): all ten checkouts under ~/src/.worktrees/youtube2text are clean, their commits are on origin/main and their ledger records are closed (docs/llm/WORK_INDEX.md). They are retained, not deleted: retiring them (about 2.7 GB, mostly node_modules and web/.next) waits for a Home Infra custody procedure for closed, merged worktrees. The open follow-ups that the three newly closed records name stay open here: the existing-password event binding and owner delivery witness for the account UI, and Carlos turning the failover switch on plus the separate Sentinel notice.
 
 Last Updated: 2026-11-20 - Codex (shared tooling installation; historical observations preserved).
@@ -265,7 +364,7 @@ The executor publishes the qualified source and immutable images and the existin
 - Next gate: executor qualifies focused review and actual deployment/access/recovery
 - Dossier: refresh_required; previous native/shared history retained; new reader revision unavailable
 
-<!-- doc-version: 0.43.7 -->
+<!-- doc-version: 0.44.0 -->
 
 ## Current continuation - approved STT account administration, 2026-10-23
 

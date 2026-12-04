@@ -1,3 +1,75 @@
+## 2026-12-04 - Required timestamps and gpt-transcribe (0.44.0): independent source audit GO, browser review PASS
+
+Recorded by the author (Claude, claude-fable-5-2, high effort, executor), who is
+not the reviewer. The independent auditor is the requesting parent session,
+which identified itself as Codex/GPT; its exact model is unknown to the author,
+who saw no model metadata and names no version. The auditor's own native
+session capture is the evidence of its identity and findings; they reached the
+author as files in the task's evidence directory (audit-round1.txt,
+audit-round2.txt, parent-steering.txt, parent-validation.json,
+ui-review-receipt.json). This entry is the author's reconciliation of them.
+
+Verdict as communicated to the author on 2026-12-04: source audit GO, subject
+only to the documentation corrections listed at the end and to the gates below,
+all of which then passed. The verdict covers source only. It authorises no
+build for release, deployment, runtime, credential or acceptance change.
+
+Round 1 (interim, against the first candidate):
+
+1. REQUIRED. The first check accepted a transcript if any segment had a numeric
+   start, and only warned. Fixed: every spoken segment needs a finite,
+   non-negative start and an end not before it; a failing answer is not
+   delivered, the paid answer is kept privately and the item fails without any
+   resend or account change (src/transcription/timing.ts, src/pipeline/run.ts,
+   src/pipeline/untimedHold.ts).
+2. REQUIRED. The gpt-transcribe decoder reported the operator's language hint as
+   the detected language when the model returned none. Fixed: an empty
+   `languages` is no detection; every reported language is kept in order.
+3. REQUIRED. OpenAI's size limit was declared as 25 MiB. Fixed: 25,000,000
+   bytes, with a boundary test through the pipeline.
+4. The model table and the refusal of an untimed model were accepted as the
+   direction; whisper-1 stays the default and the active Deepgram is unchanged.
+5. Contract, generated types and the test matrix: done by the author, see
+   HISTORY; the web build and the browser review are the auditor's.
+
+Round 2 (on the timing hold):
+
+- REQUIRED. Judge each piece of a split recording before the merge, because the
+  merge drops a text-only piece. The author had found and fixed the same hole
+  while writing the test for it; a mixed timed/untimed split is covered, and the
+  held record keeps every piece with its offset.
+- CLARIFY. The held record only references the audio; audio retention is
+  unchanged (7 days by default). The documents say exactly that and claim no
+  frozen audio and no guaranteed recovery after retention.
+
+Author's own finding during the full test run: the guard treated an absent
+`openaiWhisperModel` as unknown, which broke four tests that build a run manager
+from a partial configuration. An absent value is now the schema default, as it
+always was; a present value is judged as written.
+
+Documentation audit (final round), all applied: the report said each piece is
+judged before the merge, while the code merges first and then judges the
+original piece answers before delivery (reworded); a definite claim that the
+service refused files over 25 MB was softened to what is known (the advertised
+limit could be exceeded); native and aligned times are both estimates, so the
+description is now symmetric; D-030 separates Carlos's requirement from the
+safeguards the agents chose and no longer attributes to him a ban on aligned
+times; the operator status no longer suggests that automatic rotation is
+already active or that anything is on the NAS; a blank line at the end of
+docs/version-sync-manifest.yml was removed.
+
+Gates. By the author: full suite 299 passed, 0 failed, exit 0 (baseline 280);
+backend build exit 0; API contract check exit 0; version, naming and
+version-sync checks OK; session validator exit 0; idea check pass against the
+explicit baseline a147421. By the auditor: web build exit 0; the built
+interface in an isolated browser with synthetic credentials and no provider
+call (login 200; the model list with its reason visible at 1440 and 390 pixels
+without overflow; the refused settings change 400; logout 200); the upstream
+LLM-DocKit self-test in its own repository, 160 passed.
+
+Not reviewed or checked by anyone: the live OpenAI service, gpt-transcribe in
+any form, real recordings, transcription quality, the deployed application.
+
 ## 2026-11-13 - Automatic account failover: notice-limit follow-up (0.43.6), two independent passes, GO
 
 The first follow-up of the fifth review (pending notices past the proxy's

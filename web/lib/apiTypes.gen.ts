@@ -245,6 +245,10 @@ export interface paths {
          * Update non-secret settings
          * @description Updates persisted non-secret defaults in `output/_settings.json`.
          *     Send `null` for a key to clear it (remove it from the settings file).
+         *     Timestamps are required for ordinary transcription: an `openaiWhisperModel`
+         *     that returns none (`stt_model_without_timestamps`) or that this version does
+         *     not know (`stt_model_unknown`) is refused with 400 and nothing is stored.
+         *     `GET /providers` lists the state of each known model.
          */
         patch: operations["patchSettings"];
         trace?: never;
@@ -1054,6 +1058,21 @@ export interface components {
             id: "assemblyai" | "deepgram" | "openai_whisper";
             maxAudioBytes: number;
             supportsDiarization: boolean;
+            /** @description Every request this service makes to the provider returns timed utterances. Timestamps are required for ordinary transcription. */
+            supportsTimestamps: boolean;
+            /** @description Per-model state for a provider whose timestamps depend on the model (OpenAI only). */
+            models?: components["schemas"]["ProviderModelState"][];
+        };
+        ProviderModelState: {
+            id: string;
+            /** @enum {string} */
+            timestamps: "segment" | "none";
+            /** @description True when ordinary transcription may use the model. A model without timestamps is never available. */
+            available: boolean;
+            /** @enum {string|null} */
+            unavailableReason: "no_timestamps" | "unknown_model" | null;
+            /** @description Shutdown date announced by the provider (ISO date), if any. */
+            retiresOn: string | null;
         };
         ProvidersListResponse: {
             providers: components["schemas"]["ProviderCapability"][];

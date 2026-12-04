@@ -5,6 +5,37 @@ is tracked by `docs/version-sync-manifest.yml` and updated via
 `scripts/bump-version.sh`.
 For the detailed, append-only session log see `docs/llm/HISTORY.md`.
 
+## [0.44.0] - 2026-12-04
+
+Transcripts need their times (Carlos, 2026-12-04, D-030). Reviewed source, not
+deployed; no provider was called and no credential or runtime changed. Design,
+evidence and the model comparison: `docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md`.
+
+### Added
+
+- The OpenAI adapter knows its models (`src/transcription/openai/models.ts`): `whisper-1` (segment timestamps; OpenAI announced its shutdown for 2027-02-26) and `gpt-transcribe` (text and detected languages only, no timestamps). `GET /providers` reports `supportsTimestamps` and, for OpenAI, the state of each known model; Settings shows it read-only.
+- A model without timestamps, or one this version does not know, is refused before any provider request: at configuration load (whichever provider is active, because an automatic account change keeps the model), in `PATCH /settings` (400 `stt_model_without_timestamps` / `stt_model_unknown`, nothing stored), in run overrides (400), at run and intake admission (409) and in the provider factory, which every automatic account change also goes through.
+- What a service actually returned is judged before anything is saved: every spoken segment needs a finite, non-negative start and an end not before it, and for a split recording each piece's own answer is judged as well as the merged result. An answer that fails is never delivered: no transcript files, no Transcript Store record, no Transcript Ready event. The paid answer is kept owner-only under `output/_untimed/<run>/<item>.json` (a reserved directory the library API never serves), the item fails with a fixed text naming that file, and the work is not sent again to any key, account or service.
+- The documented `gpt-transcribe` request and answer are described by two pure, tested functions (`openAiRequestFields`, `parseOpenAiResponse`). No ordinary or automatic path can dispatch that model; this is a prepared foundation for a later, separately approved timing-alignment stage, not a migration.
+
+### Changed
+
+- `openaiWhisperModel` used to accept any string. Only `whisper-1` worked with this adapter; any other value is now refused at load instead of failing at the provider. The default stays `whisper-1`, the provider id stays `openai_whisper`, and persisted selections and the active Deepgram configuration are untouched.
+- An answer with text but missing or unusable times used to be stored as a completed transcript without saying so; it now fails the item as described above. This applies to all three services.
+
+### Fixed
+
+- OpenAI's advertised size limit is 25 MB (25,000,000 bytes); the adapter declared 25 MiB (26,214,400), so a file between the two was sent whole although it could exceed that limit. It is now split first.
+
+## [0.43.8] - 2026-12-04
+
+Intermediate tooling snapshot of the same working tree as 0.44.0; it was never
+committed or published on its own.
+
+### Changed
+
+- Adopt LLM-DocKit 4.30.0 by a full template sync (recorded identity was 4.12.3 with later selective updates): publication closeout, agent roles, leave-no-residue, failure learning, workspace ownership and Orca/Trace rendering guidance; the bounded Stop gate, trace check and trace renderer; refreshed version-bump, version-check, validator and idea helper. The opt-in default-branch pre-push gate arrives as source only: no Git hook is installed and no project gate is adopted. Tooling and documentation only; the application runtime is unchanged.
+
 ## [0.43.7] - 2026-11-20
 
 ### Changed

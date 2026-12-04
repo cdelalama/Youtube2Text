@@ -45,7 +45,9 @@ export type { PipelineFailover } from "./sttSession.js";
 import { PipelineEventEmitter, PipelineStage } from "./events.js";
 import { YtDlpError } from "../youtube/ytDlpErrors.js";
 import { getAudioDurationSeconds, splitAudioByLimit } from "../utils/audio.js";
-import { mergeChunkTranscripts } from "../transcription/merge.js";
+import { mergeChunkTranscripts, type ChunkTranscript } from "../transcription/merge.js";
+import { TranscriptTimingError, transcriptTimingProblem } from "../transcription/timing.js";
+import { holdUntimedResult } from "./untimedHold.js";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { dirname, basename as pathBasename, extname } from "node:path";
@@ -590,6 +592,9 @@ export async function runPipeline(
               providerTimeoutMs: config.providerTimeoutMs,
             };
             let transcript: TranscriptJson | undefined;
+            // The separate answers of a split recording, kept so that a piece
+            // without usable times is judged before the merge can drop its words.
+            let pieces: ChunkTranscript[] | undefined;
             // This recording's own pin. It moves only when its own request is refused.
             const sttItem = sttSession.startItem();
             try {
@@ -660,6 +665,7 @@ export async function runPipeline(
                           overlapSeconds: chunk.overlapSeconds,
                         });
                       }
+                      pieces = chunkResults;
                       transcript = mergeChunkTranscripts(chunkResults);
                     } finally {
                       await cleanup();
@@ -701,6 +707,35 @@ export async function runPipeline(
             // Service that actually produced this transcript (differs from the
             // accepted one only after an audited cross-service failover).
             const usedConfig = sttItem.engine().config;
+            // Timestamps are required. What the service actually returned is judged
+            // here, after normalisation and any chunk merge and before anything is
+            // saved or delivered. The work was accepted and is paid, so its answer is
+            // kept privately and the item fails; it is never sent again.
+            // A piece that came back as text only contributes nothing to the merged
+            // segments, so each piece is judged on its own as well as the result.
+            const timingProblem =
+              pieces?.map((piece) => transcriptTimingProblem(piece.transcript)).find((problem) => problem !== undefined) ??
+              transcriptTimingProblem(transcript);
+            if (timingProblem) {
+              stageForError = "transcribe";
+              let heldAt: string | undefined;
+              try {
+                heldAt = await holdUntimedResult({
+                  outputDir: config.outputDir,
+                  runId: usageRunId,
+                  itemId: video.id,
+                  provider: usedConfig.sttProvider,
+                  model: providerModel(usedConfig, transcript).name ?? null,
+                  problem: timingProblem,
+                  audioPath,
+                  transcript,
+                  pieces,
+                });
+              } catch {
+                heldAt = undefined;
+              }
+              throw new TranscriptTimingError(timingProblem, heldAt);
+            }
 
             const description = audioInput
               ? video.description

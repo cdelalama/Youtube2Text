@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "project": "youtube2text",
-  "validator_sha256": "b1fe8e98663e6d03b440ed05a35578ffee5787750ba4f5adef32e672db521def",
+  "validator_sha256": "81030354b0dcc0c08b34979f52716ae577f8b1df8d283f558f0c27239c4b3a1b",
   "registers": [
     {
       "path": "docs/llm/DECISIONS.md",
@@ -125,6 +125,25 @@
       "coverage_claim": "declared_corpus_only",
       "remaining_backfill": "Earlier historical queues remain unchanged.",
       "cursor": "Recall before changing account routing, provider error classification, the public status route or operator notification."
+    },
+    {
+      "id": "B007-stt-timestamps-20261204",
+      "date": "2026-12-04",
+      "sources": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ],
+      "excluded": [
+        "Private account identities, credentials, recordings and the requesting GPT parent session's conversation, which is not held in this repository."
+      ],
+      "unknown": [
+        "The operator's words were relayed by the requesting GPT parent session; the rest of that conversation is not covered.",
+        "Historical coverage outside earlier declared batches."
+      ],
+      "coverage_claim": "declared_corpus_only",
+      "remaining_backfill": "Earlier historical queues remain unchanged.",
+      "cursor": "Recall before changing a speech-to-text adapter, a model setting, account routing, the timing check or the withheld-answer area."
     }
   ],
   "entries": [
@@ -467,7 +486,7 @@
         }
       ],
       "authority": "Carlos answered the direct question on 2026-11-12; D-029 records his words and supersedes only the D-028 exclusion of automatic account failover.",
-      "rationale": "Source is prepared on task branch work/stt-failover-20261112 with the switch off by default. Candidates 0.43.0, 0.43.1, 0.43.3 and 0.43.4 were each independently reviewed (do not merge yet each time); 0.43.5 answers the fourth review and awaits the next one. It is not deployed, so the request is not yet delivered."
+      "rationale": "Installed on the NAS as 0.43.6 since 2026-11-13 with the switch off by default, after five independent reviews of the feature and two of its notice-limit correction. It is not delivered as a working behaviour yet: Carlos has not selected a saved account or turned the switch on, and the phone message is separate work. (Rationale corrected on 2026-12-04; it still described the undeployed 0.43.5 candidate.)"
     },
     {
       "id": "IDEA-0010",
@@ -515,6 +534,177 @@
         "path": "docs/llm/DECISIONS.md",
         "contains": "## D-029"
       }
+    },
+    {
+      "id": "IDEA-0011",
+      "record": "native",
+      "kind": "operator_request",
+      "title": "Adapt the OpenAI adapter to gpt-transcribe, say how good it is compared with whisper-1, be able to rotate, and study the best option",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "Carlos, 2026-12-04, relayed verbatim by the requesting GPT parent session",
+        "sources": [
+          {
+            "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "state": "in_progress",
+      "recall_trigger": "Before changing the OpenAI adapter, its model table or the recommendation between services; before claiming the comparison answered: no quality was measured.",
+      "documentation_refs": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ],
+      "authority": "Carlos asked for it on 2026-12-04 and then made timestamps a requirement (D-030), which bounds how the request can be met.",
+      "rationale": "Source 0.44.0 is independently reviewed (source audit GO on 2026-12-04) and published by the reviewing session: the adapter knows its models, gpt-transcribe is described and not dispatched because it returns no timestamps, rotation can only land on a timed service, and the options are compared in the report. It is not installed on the NAS, so the request is not delivered; the next step is installation qualification. How good the model is was not measured, and using its text is blocked until a timing source is chosen and validated."
+    },
+    {
+      "id": "REF-D-030",
+      "record": "reference",
+      "kind": "accepted_decision",
+      "title": "Timestamps are required in every delivered transcript",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "Carlos, on learning that gpt-transcribe returns no times; relayed verbatim by the requesting GPT parent session.",
+        "sources": [
+          {
+            "path": "docs/llm/DECISIONS.md",
+            "contains": "## D-030"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "recall_trigger": "Before enabling any model or service for ordinary work, before accepting aligned or estimated times, and before changing what happens to an answer without usable times.",
+      "ref": {
+        "path": "docs/llm/DECISIONS.md",
+        "contains": "## D-030"
+      }
+    },
+    {
+      "id": "IDEA-0012",
+      "record": "native",
+      "kind": "agent_suggestion",
+      "title": "Recommend plain gpt-transcribe as the default model for new jobs",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "The requesting GPT parent session, first advisory proposal of 2026-12-04, before the operator's statement on timestamps",
+        "sources": [
+          {
+            "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "state": "rejected",
+      "recall_trigger": "Do not revive unless the provider documents timestamps for the model or a validated timing source is accepted.",
+      "documentation_refs": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ],
+      "authority": "Carlos, 2026-12-04: transcripts need their times (D-030). The parent session withdrew the proposal itself.",
+      "rationale": "The model documents no timestamps, segments or speakers, and nothing here can supply them."
+    },
+    {
+      "id": "IDEA-0013",
+      "record": "native",
+      "kind": "agent_suggestion",
+      "title": "Measure transcription quality on Carlos's own recordings: whisper-1, gpt-transcribe (text only), Deepgram nova-3 and AssemblyAI against accepted reference transcripts",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "Claude (claude-fable-5-2) and the requesting GPT parent session, 2026-12-04; not accepted, not run, no amount approved",
+        "sources": [
+          {
+            "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "state": "proposed",
+      "recall_trigger": "Before stating that any service or model transcribes Spanish better than another, and before spending on a comparison; needs Carlos's choice of recordings, reference transcripts and an approved amount.",
+      "documentation_refs": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ]
+    },
+    {
+      "id": "IDEA-0014",
+      "record": "native",
+      "kind": "agent_suggestion",
+      "title": "Research a separate timing alignment so that gpt-transcribe text could be delivered with times",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "The requesting GPT parent session's safe-scope proposal and Claude (claude-fable-5-2), 2026-12-04; research candidate only, nothing built",
+        "sources": [
+          {
+            "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "state": "proposed",
+      "recall_trigger": "Before adding any aligner, dependency or time that the transcribing service did not return; an aligner is a second model whose times need their own validation on Spanish recordings and a record of their origin. The owner has not been asked and has not ruled on it.",
+      "documentation_refs": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ]
+    },
+    {
+      "id": "IDEA-0015",
+      "record": "native",
+      "kind": "agent_suggestion",
+      "title": "Decide what OpenAI accounts do before whisper-1 is shut down on 2027-02-26, and re-read the provider's documentation for timestamps on gpt-transcribe before that date",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "Claude (claude-fable-5-2), 2026-12-04, from the provider's deprecation page read that day",
+        "sources": [
+          {
+            "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "state": "proposed",
+      "recall_trigger": "Before 2027-02-26, and whenever OpenAI changes its transcription documentation; after that date OpenAI accounts can take no ordinary work unless a timed model exists.",
+      "documentation_refs": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ]
+    },
+    {
+      "id": "IDEA-0016",
+      "record": "native",
+      "kind": "agent_suggestion",
+      "title": "Improve key rotation on the accounts screen: check a renewed key before it becomes current, check any key and not only the current one, remove revoked keys, and show or edit the model per service",
+      "origin": {
+        "date": "2026-12-04",
+        "attribution": "Claude (claude-fable-5-2), read-only study of the rotation screens on 2026-12-04; not accepted and not implemented",
+        "sources": [
+          {
+            "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+          }
+        ]
+      },
+      "batch": "B007-stt-timestamps-20261204",
+      "owner": "youtube2text",
+      "state": "proposed",
+      "recall_trigger": "Before changing the accounts screen or its routes; D-028 write-only keys, recent authentication and local revocation must stay as they are.",
+      "documentation_refs": [
+        {
+          "path": "docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md"
+        }
+      ]
     }
   ],
   "task_reconciliations": [

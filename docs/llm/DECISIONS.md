@@ -1,4 +1,54 @@
 # Decisions (Rationale)
+## D-030 - Timestamps are required in every delivered transcript
+
+Accepted 2026-12-04: Carlos, told through the requesting GPT parent session that
+OpenAI's new gpt-transcribe model returns no times, answered (accents removed
+here because this file is ASCII-only; the exact words are quoted in
+../operations/STT_GPT_TRANSCRIBE_2026-12-04.md):
+"Como es posible que no tenga tiempos? Como es posible que vayan para atras?
+Eso para nosotros es fundamental. Necesitamos los tiempos."
+Reading of his words, and nothing more than this is attributed to him: (1) a
+transcript without times is not an acceptable result of this product; (2) a
+newer model that loses them is a step back, whatever its text accuracy; (3)
+this is a requirement, not a preference. He was not asked about, and did not
+rule on, how times may be obtained.
+
+Context: the same day he had asked to adapt the adapter to gpt-transcribe, to be
+told how good it is compared with whisper-1, to be able to rotate, and for the
+agents to study the best option. The parent session's first advisory proposal
+was to recommend plain gpt-transcribe as the default for new jobs. This decision
+supersedes that proposal. It supersedes nothing in D-028 or D-029.
+
+Safeguards the agents chose to meet that requirement (their implementation,
+reviewed independently; change them only with the same care):
+
+- A model that returns no timestamps, or one this code base does not know,
+  never receives ordinary work and can never be the destination of an automatic
+  change of key or account (D-029). It is refused before any provider request,
+  as a local configuration error and never as a provider refusal.
+- This code base fabricates no time: none is invented, interpolated or filled
+  in where a service returned none. The times it delivers are the ones the
+  transcribing service returned, which are that service's own estimates.
+- Times from a separate aligner are neither accepted nor rejected here. They
+  would come from a second model and would need their own validation and a
+  record of their origin; that is an open question for the owner.
+- An answer whose spoken segments lack usable times is not delivered as a
+  completed transcript. The accepted, paid answer is kept privately, the item
+  fails inside the existing failed-job flow, and the work is not sent again to
+  any key, account or service. No consumer schema changes for this.
+- Deepgram and AssemblyAI, which return native times, are the services ordinary
+  work rotates between. whisper-1 stays available as the timed OpenAI model
+  until OpenAI shuts it down (announced for 2027-02-26).
+- gpt-transcribe support is a prepared description of its documented request
+  and answer, with no path that dispatches it. It is not a migration and not a
+  measured recommendation.
+
+Not decided: whether to measure transcription quality on real recordings, with
+what amount; whether to research timing alignment; what to do with OpenAI
+accounts before 2027-02-26. No paid call, deployment, credential change or
+failover activation is authorised by this decision.
+See ../operations/STT_GPT_TRANSCRIBE_2026-12-04.md.
+
 ## D-029 - Move automatically to the next key or account, and tell the operator
 
 Accepted 2026-11-12 (about 00:45 Europe/Madrid): Carlos, asked in a Claude Code

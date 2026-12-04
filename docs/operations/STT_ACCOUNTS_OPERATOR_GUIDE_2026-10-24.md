@@ -35,14 +35,14 @@ ficticias. Conserva la evidencia de instalación y no debe usarse para transcrib
 
 ## Cambio automático de clave o cuenta
 
-**Todavía no está instalado.** Llega con la versión 0.43.5, que está preparada
-en el código y pendiente de una nueva revisión independiente y de
-instalación. El NAS sigue con la 0.42.2, donde esta sección no aparece. Cuando
-se instale, los trabajos siguen yendo a la misma cuenta hasta que actives el
-interruptor: viene desactivado.
+**Está instalado desde el 13 de noviembre de 2026 (versión 0.43.6), con el
+interruptor desactivado.** Los trabajos siguen yendo a la misma cuenta hasta
+que lo actives. (Corrección del 4 de diciembre de 2026: este párrafo decía que
+aún no estaba instalado; se escribió antes de la instalación y no se había
+actualizado.)
 
-Qué cambia aunque no actives el interruptor. Al instalar esa versión notarás
-estas diferencias, con el interruptor apagado o encendido:
+Qué cambia aunque no actives el interruptor. Con esa versión notas estas
+diferencias, con el interruptor apagado o encendido:
 
 - **Los mensajes de error de los servicios de transcripción cambian de forma.**
   Ya no copian nada de lo que devuelve el servicio. Ahora son siempre así:
@@ -188,6 +188,46 @@ momento. Cada transcripción guarda además el servicio que la hizo.
 Lo que aún no hace: no envía mensajes al teléfono. El aviso está en la
 aplicación y en el estado que puede leer la monitorización de casa; el mensaje
 de Telegram necesita un trabajo aparte en Sentinel y tu decisión de recibirlo.
+
+## Los tiempos son obligatorios (revisado en el código, todavía no instalado)
+
+Esto llega con la versión 0.44.0, que está revisada y lista en el código y
+pendiente de instalación. El NAS sigue con la 0.43.6, donde nada de esta
+sección aparece todavía.
+
+Por qué: el 4 de diciembre de 2026 dijiste que los tiempos son fundamentales.
+El modelo nuevo de OpenAI, `gpt-transcribe`, devuelve solo el texto, sin
+tiempos. El anterior, `whisper-1`, sí los devuelve, pero OpenAI ha anunciado
+que lo apaga el 26 de febrero de 2027. Deepgram y AssemblyAI devuelven tiempos
+y no están afectados.
+
+Qué verás cuando se instale:
+
+- En **Ajustes > Proveedor** aparece la lista de modelos de OpenAI que conoce
+  la aplicación. `whisper-1` figura como disponible, con tiempos por segmento y
+  con la fecha de retirada. `gpt-transcribe` figura como no disponible, con el
+  motivo: no devuelve tiempos. No se puede elegir.
+- El cambio automático de clave o cuenta solo puede acabar en un servicio con
+  tiempos: Deepgram, AssemblyAI u OpenAI con `whisper-1`. Nunca en un modelo
+  sin tiempos.
+- Si un servicio devuelve un texto al que le faltan tiempos, esa transcripción
+  **no se entrega**: no aparece en la biblioteca ni llega a Plaud Mirror ni a
+  Cortex. El trabajo figura como fallido con una frase que empieza por
+  «Transcript withheld» e indica dónde quedó guardada la respuesta. No se
+  reenvía a ninguna otra clave, cuenta o servicio, porque el servicio ya la
+  aceptó y la cobró; reenviarla sería pagar dos veces.
+- La respuesta retenida se guarda en la carpeta privada `output/_untimed/` de
+  la instalación (en el NAS, cuando esté instalada), que la aplicación no
+  muestra ni sirve. Contiene el texto
+  que devolvió el servicio y la ruta del audio. El audio no se guarda aparte:
+  sigue la limpieza normal (7 días por defecto), así que pasado ese plazo queda
+  el texto, pero ya no el audio con el que ponerle tiempos. Esa carpeta no se
+  limpia sola; borrar un fichero de ahí lo decides tú.
+
+Lo que no hace: no usa `gpt-transcribe` para nada, no inventa tiempos donde
+el servicio no los da, y no se ha medido si ese modelo transcribe mejor o peor que los
+demás. El informe con las opciones y la propuesta de medición está en
+`docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md`.
 
 ## Dónde se guardan
 

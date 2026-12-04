@@ -1,6 +1,6 @@
-v0.43.7 candidate source: reviewed disposable-runtime tooling only; deployed NAS application remains 0.43.6.
+v0.44.0 candidate source, independently reviewed: required timestamps (model-aware OpenAI adapter, untimed models refused, untimed answers withheld) and LLM-DocKit 4.30.0; not installed, the NAS application remains 0.43.6.
 
-<!-- doc-version: 0.43.7 -->
+<!-- doc-version: 0.44.0 -->
 # Project Context - Media2Text
 
 ## Vision

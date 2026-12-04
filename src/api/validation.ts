@@ -1,6 +1,7 @@
 import type { AppConfig } from "../config/schema.js";
 import type { NonSecretSettings } from "../config/settings.js";
 import { normalizeAssemblyAiLanguageCode } from "../youtube/language.js";
+import { sttTimingProblem } from "../transcription/timing.js";
 
 export type ValidationResult<T> = {
   value: T;
@@ -198,7 +199,19 @@ export function normalizeNonSecretSettings(
     input.openaiWhisperModel,
     errors
   );
-  if (openaiWhisperModel !== undefined) out.openaiWhisperModel = openaiWhisperModel;
+  if (openaiWhisperModel !== undefined) {
+    // Timestamps are required: refused here, long before any provider request.
+    const timing = sttTimingProblem({ openaiWhisperModel });
+    if (timing) {
+      errors.push(
+        timing.reason === "no_timestamps"
+          ? "openaiWhisperModel must be a model with timestamps (this one returns none)"
+          : "openaiWhisperModel must be a model this version knows (whisper-1)"
+      );
+    } else {
+      out.openaiWhisperModel = openaiWhisperModel;
+    }
+  }
 
   const maxAudioMB = normalizeOptionalInt("maxAudioMB", input.maxAudioMB, LIMITS.maxAudioMB, errors);
   if (maxAudioMB !== undefined) out.maxAudioMB = maxAudioMB;

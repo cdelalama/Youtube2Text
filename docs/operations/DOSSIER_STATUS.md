@@ -1,11 +1,102 @@
 # Media2Text curated project status
 
-Observed: 2026-11-13. This is the sole source admitted to the dedicated technical
+Observed: 2026-12-04 (first section); the sections below keep their own dates. This is the sole source admitted to the dedicated technical
 Dossier. It contains no media content, personal titles, raw conversations or
 credentials. Engineering documentation remains English; the operator reader is
 curated in Spanish. It is a project status, not a complete operational archive.
 
+## Tiempos obligatorios y gpt-transcribe: código revisado y publicado, sin instalar (2026-12-04)
+
+Esta sección está escrita en español porque es la que lee el operador. Describe
+código revisado por un agente independiente y publicado en el repositorio. No
+está instalado en el NAS.
+
+Qué hay instalado hoy: lo mismo que antes. El NAS sigue con Media2Text 0.43.6,
+transcribiendo con Deepgram (modelo nova-3). Hoy no se ha instalado nada, no se
+ha enviado ningún audio a ningún servicio y no se ha tocado ninguna clave,
+cuenta, límite de gasto ni el interruptor del cambio automático. La sección
+del 13 de noviembre, más abajo, sigue describiendo lo instalado.
+
+Qué pidió Carlos el 4 de diciembre: actualizar primero LLM-DocKit; después
+adaptar el adaptador al nuevo modelo de OpenAI, gpt-transcribe, saber cómo de
+bueno es comparado con whisper-1, poder rotar, y que los agentes estudiasen la
+mejor opción. Al saber que el modelo nuevo no devuelve tiempos dijo: "¿Cómo es
+posible que no tenga tiempos? ¿Cómo es posible que vayan para atrás? Eso para
+nosotros es fundamental. Necesitamos los tiempos." Eso es la decisión D-030:
+toda transcripción entregada tiene que llevar tiempos.
+
+Qué se ha comprobado en la documentación de OpenAI (leída el 4 de diciembre):
+gpt-transcribe devuelve solo el texto y el idioma detectado, sin tiempos. El
+modelo anterior, whisper-1, sí devuelve tiempos, pero OpenAI anuncia que lo
+apaga el 26 de febrero de 2027, junto con sus otros modelos que daban tiempos.
+Es decir: a partir de esa fecha OpenAI no ofrece, según su documentación de
+hoy, ningún modelo de transcripción de ficheros con tiempos. Deepgram y
+AssemblyAI devuelven tiempos y no están afectados.
+
+Cómo de bueno es gpt-transcribe frente a whisper-1: no se ha medido. OpenAI lo
+recomienda y lo cobra más barato (0,0045 frente a 0,006 dólares por minuto),
+pero sus páginas no dan ninguna cifra de aciertos, y menos en español. No se
+ha transcrito ninguna grabación real con ninguno de los dos. Lo que sí se sabe
+es que, sin tiempos, su texto no se puede entregar aquí.
+
+Recomendación, compartida por el agente que lo ha hecho y por el que lo ha
+auditado: conservar Deepgram, que es el servicio en uso, y disponer de
+AssemblyAI como alternativa; los dos dan tiempos. El cambio automático entre
+cuentas sigue desactivado hasta que Carlos lo active. Mantener whisper-1
+disponible como tercera opción mientras OpenAI lo sirva, y no enviar trabajo a
+gpt-transcribe. La propuesta inicial del día, recomendar
+gpt-transcribe por defecto, queda descartada por la decisión de Carlos.
+
+Qué hace el código publicado (versión 0.44.0) cuando se instale:
+
+- Un modelo sin tiempos no se puede elegir y no recibe trabajos, ni
+  directamente ni por el cambio automático de clave o cuenta. Se rechaza antes
+  de enviar nada a ningún servicio.
+- Antes de entregar una transcripción se comprueba que cada frase hablada trae
+  su inicio y su fin. Si a un resultado le faltan, no se entrega: el trabajo
+  figura como fallido, la respuesta ya pagada queda guardada en una carpeta
+  privada de la instalación para revisarla y no se reenvía a ninguna otra
+  cuenta, para no pagar dos veces. El audio no se guarda aparte: sigue su
+  limpieza normal de 7 días.
+- La rotación de claves y cuentas no cambia de reglas; lo nuevo es que solo
+  puede acabar en un servicio con tiempos.
+- Ajustes mostrará qué modelos de OpenAI conoce la aplicación, cuál da tiempos,
+  cuál no y por qué, y la fecha en que OpenAI retira whisper-1.
+- La forma de pedir y de leer gpt-transcribe queda escrita y probada con datos
+  locales, sin ningún camino que la use. Es una base preparada, no una
+  migración.
+- LLM-DocKit está actualizado a la versión 4.30.0 en este proyecto.
+
+Cómo se ha comprobado: 299 pruebas automáticas pasan, todas con datos locales;
+un agente independiente revisó el código y probó la pantalla de Ajustes en un
+navegador, en una copia aislada con credenciales ficticias.
+
+Qué no se ha hecho: no se ha llamado a OpenAI ni a ningún otro servicio, no se
+ha medido calidad con grabaciones, no se ha instalado nada, y no existe ningún
+sistema que ponga tiempos a un texto que no los trae. Ponérselos con una
+herramienta aparte (alineación) es solo una línea de estudio: sería un segundo
+modelo, habría que elegirlo y validar sus tiempos, y nada de eso está decidido
+ni construido.
+
+Siguiente paso, y de quién: el agente prepara y propone la instalación en el
+NAS, que es un paso aparte y necesita el visto bueno de Carlos. Carlos no
+tiene que hacer nada hasta entonces. Sabrá que está instalado cuando en
+Ajustes vea la lista de modelos de OpenAI con gpt-transcribe marcado como no
+disponible.
+
+Decisiones que quedarán para Carlos, sin prisa: si quiere que se mida la
+calidad con grabaciones suyas y con qué importe; si merece la pena estudiar la
+alineación de tiempos, teniendo ya dos servicios que los dan; y qué hacer con
+las cuentas de OpenAI antes del 26 de febrero de 2027.
+
+Lo anterior sigue igual y con su propia prioridad: el interruptor del cambio
+automático que puede activar cuando quiera, la entrega formal de las cuentas,
+las pruebas M1 a M3 y la grabación larga.
+
 ## Current automatic-failover increment (2026-11-13)
+
+(Section of 2026-11-13, kept as written. It describes what is installed.)
+
 
 Media2Text 0.43.6 is installed on the NAS since November 13, from source
 82b5216. It replaces 0.43.5, installed the evening before with the same

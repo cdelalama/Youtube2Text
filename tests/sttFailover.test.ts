@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
@@ -35,9 +35,11 @@ import {
   ProviderRefusalError,
   type ProviderRefusalKind,
 } from "../src/transcription/errors.js";
+import { createTranscriptionProvider as realProviderFactory } from "../src/transcription/factory.js";
 import type { TranscriptionProvider } from "../src/transcription/index.js";
 import { MultiKeyProvider } from "../src/transcription/loadBalancer.js";
 import { classifyOpenAiRefusal, OpenAiWhisperProvider } from "../src/transcription/openai/index.js";
+import { SttTimingError, transcriptTimingProblem } from "../src/transcription/timing.js";
 import type { TranscriptJson, TranscriptionOptions } from "../src/transcription/types.js";
 import { TranscriptStore } from "../src/transcripts/store.js";
 import { UsageLedger, type UsagePolicy } from "../src/usage/index.js";
@@ -64,7 +66,9 @@ const HINTS = [...ALL_KEYS, LEGACY_KEY].map((key) => key.slice(-4));
 
 type Call = { path: string; opts: TranscriptionOptions };
 type Behaviour = (call: Call) => TranscriptJson | Promise<TranscriptJson>;
-const completed = (text: string) => (): TranscriptJson => ({ id: `fake-${text}`, status: "completed", text });
+// Timestamps are required: a fake answer carries its words in one timed segment, as every real adapter does.
+const completed = (text: string) => (): TranscriptJson => ({ id: `fake-${text}`, status: "completed", text,
+  utterances: [{ start: 0, end: 1000, text }] });
 const refuse = (provider: SttProviderId, kind: ProviderRefusalKind, status: number) => (): TranscriptJson => {
   throw new ProviderRefusalError({ provider, kind, status }, provider);
 };
@@ -1851,4 +1855,184 @@ test("account API and public status: order, switch, notice, dismissal, unavailab
     for (const key of Object.keys(process.env)) if (!(key in previous)) delete process.env[key];
     Object.assign(process.env, previous); f.cleanup();
   }
+});
+
+// ---- Timestamps through rotation and automatic account change ------------
+// The real adapters and the real factory run here; only the network is local.
+
+const DEEPGRAM_TIMED = { metadata: { request_id: "local-deepgram-request" }, results: {
+  channels: [{ alternatives: [{ transcript: "hola desde deepgram" }] }],
+  utterances: [{ start: 0.5, end: 1.9, speaker: 0, transcript: "hola desde" }, { start: 1.9, end: 2.6, speaker: 1, transcript: "deepgram" }] } };
+const OPENAI_TIMED = { text: "hola desde openai", language: "spanish",
+  segments: [{ id: 0, start: 0, end: 1.25, text: " hola desde" }, { id: 1, start: 1.25, end: 2.75, text: " openai" }] };
+type Sent = { service: "deepgram" | "openai"; key: string; fields: Record<string, string> };
+/** Answers each service from a per-key table and records what was sent, without the audio. */
+function localServices(answers: Record<string, () => Response>) {
+  const sent: Sent[] = [];
+  const handler = async (url: string, init?: RequestInit): Promise<Response> => {
+    const authorization = String(new Headers(init?.headers).get("authorization"));
+    if (url.startsWith("https://api.deepgram.com/v1/listen")) {
+      const key = authorization.replace("Token ", "");
+      sent.push({ service: "deepgram", key, fields: Object.fromEntries(new URL(url).searchParams) });
+      return answers[key]!();
+    }
+    assert.equal(url, "https://api.openai.com/v1/audio/transcriptions");
+    const key = authorization.replace("Bearer ", "");
+    const fields: Record<string, string> = {};
+    for (const [name, value] of (init!.body as FormData).entries()) if (typeof value === "string") fields[name] = value;
+    sent.push({ service: "openai", key, fields });
+    return answers[key]!();
+  };
+  return { sent, handler };
+}
+/** A job for the OpenAI provider, as after "Usar para nuevas transcripciones" on an OpenAI account (which also activates its provider). */
+function openAiRequest(f: ReturnType<typeof fixture>): RunCreateRequest {
+  return { ...f.request(), config: { sttProvider: "openai_whisper" } };
+}
+const openAiJob = (f: ReturnType<typeof fixture>) => { const req = openAiRequest(f); return f.start(f.manager.createRun(req), req); };
+function deliveredTranscripts(outputDir: string): TranscriptJson[] {
+  const walk = (dir: string): string[] => !existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => entry.name.startsWith("_") ? [] : entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
+  return walk(outputDir).filter((file) => file.endsWith(".json") && !file.endsWith(".meta.json") && !file.endsWith(".comments.json"))
+    .map((file) => JSON.parse(readFileSync(file, "utf8")) as TranscriptJson);
+}
+
+test("timestamps: an automatic change from Deepgram to an OpenAI account delivers whisper-1's own segment times", async () => {
+  const f = fixture(policy(), {}, undefined, realProviderFactory);
+  try {
+    const a = f.store.create("deepgram", "Deepgram personal", [K1]);
+    const b = f.store.create("openai_whisper", "OpenAI personal", [K3]);
+    f.store.select(a); f.store.setFailoverOrder([b]); f.store.setFailover(true);
+    const net = localServices({
+      [K1]: () => new Response(JSON.stringify({ err_code: "ASR_PAYMENT_REQUIRED" }), { status: 402 }),
+      [K3]: () => Response.json(OPENAI_TIMED) });
+    const run = await withFetch(net.handler, () => f.job());
+
+    assert.equal(run.status, "done");
+    assert.deepEqual(net.sent.map((item) => [item.service, item.key]), [["deepgram", K1], ["openai", K3]]);
+    // The takeover is a timed request: the model with timestamps, in the format that carries them.
+    assert.equal(net.sent[1]!.fields.model, "whisper-1"); assert.equal(net.sent[1]!.fields.response_format, "verbose_json");
+    assert.equal(net.sent[0]!.fields.utterances, "true");
+    const delivered = deliveredTranscripts(f.config.outputDir);
+    assert.equal(delivered.length, 1);
+    assert.equal(delivered[0]!.provider, "openai_whisper");
+    assert.deepEqual(delivered[0]!.utterances, [{ start: 0, end: 1250, text: "hola desde" }, { start: 1250, end: 2750, text: "openai" }]);
+    assert.equal(transcriptTimingProblem(delivered[0]!), undefined);
+    const stored = await new TranscriptStore(f.config.outputDir).listAll();
+    assert.equal(stored[0]!.record.transcription.provider, "openai_whisper");
+    assert.equal(f.store.notices()[0]!.serviceChanged, true);
+    assertNoSecret("run record", run); assertNoSecret("events", f.events); assertNoSecret("delivered transcript", delivered);
+  } finally { f.cleanup(); }
+});
+
+test("timestamps: with OpenAI first, a definitive rejection moves to Deepgram with its times; an ambiguous failure moves nothing", async () => {
+  const rejected = fixture(policy(), {}, undefined, realProviderFactory);
+  try {
+    const a = rejected.store.create("openai_whisper", "OpenAI personal", [K1]);
+    const b = rejected.store.create("deepgram", "Deepgram respaldo", [K3]);
+    rejected.store.select(a); rejected.store.setFailoverOrder([b]); rejected.store.setFailover(true);
+    const net = localServices({
+      [K1]: () => new Response(JSON.stringify({ error: { code: "invalid_api_key", message: "provider text" } }), { status: 401 }),
+      [K3]: () => Response.json(DEEPGRAM_TIMED) });
+    const run = await withFetch(net.handler, () => openAiJob(rejected));
+    assert.equal(run.status, "done");
+    assert.deepEqual(net.sent.map((item) => [item.service, item.key]), [["openai", K1], ["deepgram", K3]]);
+    assert.equal(rejected.health(a, K1), "rejected");
+    const delivered = deliveredTranscripts(rejected.config.outputDir);
+    assert.deepEqual(delivered[0]!.utterances, [{ speaker: 0, start: 500, end: 1900, text: "hola desde" }, { speaker: 1, start: 1900, end: 2600, text: "deepgram" }]);
+    assert.equal(delivered[0]!.provider, "deepgram");
+  } finally { rejected.cleanup(); }
+
+  for (const answer of [() => new Response("upstream failure", { status: 500 }),
+    () => new Response(JSON.stringify({ error: { type: "rate_limit_error", code: "rate_limit_exceeded" } }), { status: 429 }),
+    () => new Response("<html>not json</html>", { status: 200 })]) {
+    const ambiguous = fixture(policy(), {}, undefined, realProviderFactory);
+    try {
+      const a = ambiguous.store.create("openai_whisper", "OpenAI personal", [K1]);
+      const b = ambiguous.store.create("deepgram", "Deepgram respaldo", [K3]);
+      ambiguous.store.select(a); ambiguous.store.setFailoverOrder([b]); ambiguous.store.setFailover(true);
+      const net = localServices({ [K1]: answer, [K3]: () => Response.json(DEEPGRAM_TIMED) });
+      const run = await withFetch(net.handler, () => openAiJob(ambiguous));
+      assert.equal(run.stats?.failed, 1);
+      assert.deepEqual(net.sent.map((item) => item.key), [K1], "the audio is never sent to the fallback after an ambiguous failure");
+      assert.equal(ambiguous.health(a, K1), "ok");
+      assert.deepEqual(ambiguous.store.failoverEvents(), []);
+      assert.deepEqual(deliveredTranscripts(ambiguous.config.outputDir), []);
+    } finally { ambiguous.cleanup(); }
+  }
+});
+
+test("timestamps: rotating an OpenAI key keeps accepted work on its key, sends new work with the new key, and both stay timed", async () => {
+  const f = fixture(policy(), {}, undefined, realProviderFactory);
+  try {
+    const a = f.store.create("openai_whisper", "OpenAI personal", [K1]);
+    f.store.select(a);
+    const net = localServices({ [K1]: () => Response.json(OPENAI_TIMED), [K2]: () => Response.json(OPENAI_TIMED) });
+    // Accepted before the rotation, started after it.
+    const acceptedRequest = openAiRequest(f);
+    const accepted = f.manager.createRun(acceptedRequest);
+    f.store.addKey(a, K2); // the renewed key becomes the current one for new work
+    const first = await withFetch(net.handler, () => f.start(accepted, acceptedRequest));
+    const second = await withFetch(net.handler, () => openAiJob(f));
+    assert.equal(first.status, "done"); assert.equal(second.status, "done");
+    assert.deepEqual(net.sent.map((item) => item.key), [K1, K2], "accepted work keeps its key; new work uses the renewed one");
+    assert.equal(f.store.workSelection(`run:${first.runId}`)?.pin?.credentialId, f.keyId(a, K1));
+    assert.equal(f.store.workSelection(`run:${second.runId}`)?.pin?.credentialId, f.keyId(a, K2));
+    const delivered = deliveredTranscripts(f.config.outputDir);
+    assert.equal(delivered.length, 2);
+    for (const transcript of delivered) {
+      assert.deepEqual(transcript.utterances, [{ start: 0, end: 1250, text: "hola desde" }, { start: 1250, end: 2750, text: "openai" }]);
+    }
+    assertNoSecret("run records", [first, second]); assertNoSecret("events", f.events); assertNoSecret("delivered transcripts", delivered);
+    assertNoSecret("stored trail", f.storedTrail());
+  } finally { f.cleanup(); }
+});
+
+test("timestamps: a job whose configuration names an untimed model is not accepted, recorded, charged or sent, on any account", async () => {
+  const f = fixture(policy(), {}, undefined, realProviderFactory);
+  try {
+    const a = f.store.create("deepgram", "Deepgram personal", [K1]);
+    const b = f.store.create("openai_whisper", "OpenAI personal", [K3]);
+    f.store.select(a); f.store.setFailoverOrder([b]); f.store.setFailover(true);
+    const net = localServices({});
+    const before = f.storedTrail();
+    await withFetch(net.handler, async () => {
+      for (const model of ["gpt-transcribe", "unknown-model"]) {
+        assert.throws(() => f.manager.createRun({ ...f.request(), config: { openaiWhisperModel: model } }), SttTimingError, model);
+      }
+    });
+    assert.deepEqual(net.sent, [], "nothing was sent to Deepgram, and nothing could be handed over to OpenAI");
+    assert.deepEqual(f.manager.listRuns(), []);
+    assert.equal((await f.ledger.snapshot()).last30d.reservations, 0);
+    // The registry was asked for a pin (its audit row says so) but no work was recorded against any account.
+    assert.equal(JSON.parse(f.storedTrail())[4].length, JSON.parse(before)[4].length, "no work selection was recorded");
+  } finally { f.cleanup(); }
+});
+
+test("timestamps: an OpenAI answer without segments, after an automatic change, is withheld and is not sent on to another account", async () => {
+  const f = fixture(policy(), {}, undefined, realProviderFactory);
+  try {
+    const a = f.store.create("deepgram", "Deepgram personal", [K1]);
+    const b = f.store.create("openai_whisper", "OpenAI personal", [K3]);
+    const c = f.store.create("deepgram", "Deepgram respaldo", [K4]);
+    f.store.select(a); f.store.setFailoverOrder([b, c]); f.store.setFailover(true);
+    const net = localServices({
+      [K1]: () => new Response(JSON.stringify({ err_code: "ASR_PAYMENT_REQUIRED" }), { status: 402 }),
+      [K3]: () => Response.json({ text: "texto pagado sin segmentos", language: "spanish" }),
+      [K4]: () => Response.json(DEEPGRAM_TIMED) });
+    const run = await withFetch(net.handler, () => f.job());
+    assert.equal(run.stats?.failed, 1);
+    assert.deepEqual(net.sent.map((item) => item.key), [K1, K3], "the accepted, answered work is never sent to the next account");
+    const error = f.events.flatMap((event) => event.type === "video:error" ? [event.error] : [])[0] ?? "";
+    assert.match(error, /^Transcript withheld: the service answered with text but no timed segment, and timestamps are required\. The answer was kept privately at _untimed\//);
+    assert.deepEqual(deliveredTranscripts(f.config.outputDir), []);
+    assert.equal((await new TranscriptStore(f.config.outputDir).listAll()).length, 0);
+    assert.equal(f.health(b, K3), "ok", "a withheld answer is not a refusal: the key is not marked");
+    assert.deepEqual(f.store.failoverEvents().map((event) => event.kind), ["moved"], "only the documented refusal moved the work");
+    const held = readdirSync(join(f.config.outputDir, "_untimed"), { recursive: true }).map(String).filter((name) => name.endsWith(".json"));
+    assert.equal(held.length, 1);
+    const hold = JSON.parse(readFileSync(join(f.config.outputDir, "_untimed", held[0]!), "utf8"));
+    assert.equal(hold.transcript.text, "texto pagado sin segmentos"); assert.equal(hold.provider, "openai_whisper"); assert.equal(hold.model, "whisper-1");
+    assertNoSecret("held answer", hold); assertNoSecret("run record", run); assertNoSecret("events", f.events);
+  } finally { f.cleanup(); }
 });

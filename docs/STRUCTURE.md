@@ -96,6 +96,21 @@ M1 preparation: `docs/operations/M1_READING_TEST.es.md`; task custody: `docs/llm
 - `docs/llm/IDEA_INDEX.json`: project-owned references, untracked ideas and bounded coverage batches.
 - `scripts/dockit-ideas.py`: pinned structural and baseline validation.
 
+## Required timestamps (2026-12-04, D-030)
+
+- `src/transcription/openai/models.ts`: what this code base knows about OpenAI's transcription models (timestamps, announced shutdown).
+- `src/transcription/timing.ts`: refusal of a model without timestamps before any request, and the judgement of the times a service returned.
+- `src/pipeline/untimedHold.ts`: keeps a withheld, paid answer owner-only under `output/_untimed/`.
+- `tests/sttTiming.test.ts`: the tests of the three files above and of their API surface.
+- `docs/operations/STT_GPT_TRANSCRIBE_2026-12-04.md`: evidence, comparison, options and design.
+
+## LLM-DocKit 4.30.0 additions (2026-12-04)
+
+- `docs/PUBLICATION_CLOSEOUT.md`, `scripts/dockit-publication.py`: publication closeout rule and its check.
+- `docs/AGENT_ROLES.md`, `docs/LEAVE_NO_RESIDUE.md`, `docs/FAILURE_LEARNING.md`, `scripts/dockit-learning.py`, `scripts/dockit-leftovers.py`: shared role, residue, failure-learning and leftover-workspace guidance and checks.
+- `scripts/dockit-session-gate.sh`, `scripts/dockit-stop.py`, `scripts/dockit-trace-check.py`, `scripts/dockit-trace-render.py`, `scripts/dockit-trace-cobalt.html`, `docs/integrations/ORCA.md`: session gate and Trace helpers.
+- `docs/PRE_PUSH_GATES.md`, `scripts/pre-push-hook.sh`, `scripts/dockit-install-pre-push-hook.sh`: upstream opt-in default-branch pre-push gate; sources only, not installed or adopted here.
+
 ## Media2Text Dossier integration (2026-10-07)
 
 `AGENTS.md`, `CLAUDE.md`, `.claude/checklists/homelab-project.md` provide local

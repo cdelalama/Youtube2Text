@@ -7,6 +7,7 @@ import { EventBuffer } from "./eventBuffer.js";
 import { FileSystemStorageAdapter } from "../storage/index.js";
 import { makeChannelDirName } from "../storage/naming.js";
 import { sanitizeConfigOverrides } from "./sanitize.js";
+import { assertTimedSttConfig } from "../transcription/timing.js";
 import { deliverRunTerminalWebhook } from "./webhooks.js";
 import type { RunPlan } from "../pipeline/plan.js";
 import {
@@ -188,6 +189,9 @@ export class RunManager {
     } else if (!cacheOnly && !legacyKeys(config, config.sttProvider).length) {
       throw new CredentialError("selected_account_unavailable");
     }
+    // Timestamps are required. Checked after the provider is settled and before
+    // the run is accepted, recorded or charged: nothing was sent to any provider.
+    if (!cacheOnly) assertTimedSttConfig(config);
     this.acceptedConfigs.set(runId, config);
     if (credentialSelection) this.credentialSelections.set(runId, credentialSelection);
     if (!cacheOnly) this.options.credentialStore?.recordWork(`run:${runId}`, config.sttProvider, credentialSelection);
