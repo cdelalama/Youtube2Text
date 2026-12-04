@@ -1,6 +1,6 @@
 Last Updated: 2026-12-04 - Claude (claude-fable-5-2), executor (LLM-DocKit 4.30.0 adopted in source; earlier dated sections preserved).
 
-- Version: 0.44.0 source, independently reviewed and ready for publication (required timestamps; see the 2026-12-04 section below); not installed, observed NAS runtime remains 0.43.6.
+- Version: 0.44.0 source, independently reviewed and published at 4bc6dfd (required timestamps; see the 2026-12-04 section below); not installed, observed NAS runtime remains 0.43.6.
 - LLM-DocKit (2026-12-04): at Carlos's request this checkout moved from the recorded 4.12.3 identity to 4.30.0 (25b6282) by one full sync without --force, 0 conflicts. Tooling and documentation only; nothing was built or deployed. No Git hook was installed and the opt-in pre-push gate is not adopted. Receipt: docs/llm/DOCKIT_ADOPTION.md. It is published together with 0.44.0 by the reviewing session.
 
 Previous status line (2026-11-20, Claude Opus 5.5): version 0.43.7 source tooling update.
@@ -82,8 +82,8 @@ The agent qualifies and proposes the installation of 0.44.0 on the NAS with
 docs/operations/DEPLOY_PLAYBOOK.md; that is a separate step with its own gates
 and Carlos's go-ahead, and nothing was installed by this work. Carlos will know
 it is installed when Settings lists the OpenAI models with gpt-transcribe marked
-as not available. The reviewing session refreshes the Dossier after publishing
-(new decision D-030 and a changed recommendation). Decisions left for Carlos,
+as not available. The reviewing session completed Dossier L6/shared revision 4 and actual Portal
+readback; see docs/operations/STT_PUBLICATION_2026-12-04.md. Decisions left for Carlos,
 without urgency: whether to measure quality on his recordings and with what
 amount; whether alignment is worth researching (until then gpt-transcribe stays
 unusable here); and what to do with OpenAI accounts before 2027-02-26. Earlier work keeps its own scope and priority: the
@@ -99,7 +99,7 @@ long-recording economics.
 - Repo state: primary checkout on main; the author left the work uncommitted for the reviewing session, which publishes it
 - Validation: full suite 299 of 299, backend build, API contract, version, naming, session validator and explicit idea check by the author; web build and isolated browser review by the reviewing session
 - Next gate: installation qualification through docs/operations/DEPLOY_PLAYBOOK.md, with Carlos's go-ahead
-- Dossier: refresh_required (new decision D-030 and a changed recommendation); the curated source is updated in docs/operations/DOSSIER_STATUS.md; capture and sharing are done by the reviewing session after publication
+- Dossier: completed L6/shared revision 4; exact remote content and actual Portal reader verified. Receipt: docs/operations/STT_PUBLICATION_2026-12-04.md. This receipt does not create another snapshot.
 - Task workspaces (2026-11-20): all ten checkouts under ~/src/.worktrees/youtube2text are clean, their commits are on origin/main and their ledger records are closed (docs/llm/WORK_INDEX.md). They are retained, not deleted: retiring them (about 2.7 GB, mostly node_modules and web/.next) waits for a Home Infra custody procedure for closed, merged worktrees. The open follow-ups that the three newly closed records name stay open here: the existing-password event binding and owner delivery witness for the account UI, and Carlos turning the failover switch on plus the separate Sentinel notice.
 
 Last Updated: 2026-11-20 - Codex (shared tooling installation; historical observations preserved).
